@@ -112,6 +112,21 @@ void test_failed_save_rolls_back_add() {
     check(manager.add_task("Retry this", 2).id == 1, "failed save consumed an ID");
 }
 
+void test_undo_reverses_completion_deletion_and_addition() {
+    taskflow::TaskManager manager;
+    const auto task = manager.add_task("Undo sequence", 2, {"history"});
+    manager.complete_task(task.id);
+    check(manager.undo(), "completion undo was unavailable");
+    check(manager.find_by_id(task.id)->status() == taskflow::TaskStatus::Pending,
+          "completion undo did not restore pending status");
+    manager.delete_task(task.id);
+    check(manager.undo(), "deletion undo was unavailable");
+    check(manager.filter_by_tag("history").size() == 1, "deletion undo did not restore tag index");
+    check(manager.undo(), "addition undo was unavailable");
+    check(manager.get_all().empty(), "addition undo did not remove the task");
+    check(!manager.undo(), "empty history unexpectedly reported an undo");
+}
+
 void test_csv_round_trip_and_backup() {
     const auto path =
         std::filesystem::temp_directory_path() / "taskflow_practice_test.csv";
@@ -147,6 +162,7 @@ int main() {
         {"filters and search", test_filters_and_search},
         {"reload IDs", test_loaded_ids_are_restored},
         {"save rollback", test_failed_save_rolls_back_add},
+        {"undo", test_undo_reverses_completion_deletion_and_addition},
         {"CSV round trip", test_csv_round_trip_and_backup},
     };
     try {

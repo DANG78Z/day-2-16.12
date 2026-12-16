@@ -12,7 +12,8 @@ int main() {
         EventBus bus;
         EventLogger logger;
         for (const auto& event_name :
-             {"task_added", "task_completed", "task_deleted", "task_not_found"}) {
+             {"task_added", "task_completed", "task_deleted", "task_not_found",
+              "task_undone"}) {
             const bool warning = event_name == std::string("task_not_found");
             bus.subscribe(event_name, [&logger, event_name, warning](const Task& task) {
                 logger.log_event(event_name, task, warning);

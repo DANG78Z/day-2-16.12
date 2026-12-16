@@ -22,7 +22,13 @@ def build_cli(
     """Assemble application services using injected storage and event handlers."""
     bus = EventBus()
     logger = EventLogger(log_path)
-    for event_name in ("task_added", "task_completed", "task_deleted", "task_not_found"):
+    for event_name in (
+        "task_added",
+        "task_completed",
+        "task_deleted",
+        "task_not_found",
+        "task_undone",
+    ):
         level = logging.WARNING if event_name == "task_not_found" else logging.INFO
 
         def log_task(task: Task, name: str = event_name, event_level: int = level) -> None:

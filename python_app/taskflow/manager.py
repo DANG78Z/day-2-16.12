@@ -6,6 +6,7 @@ from copy import deepcopy
 from .exceptions import StorageError, TaskNotFoundError
 from .contracts import StorageProtocol
 from .events import EventBus
+from .history import HistoryAction, TaskHistory
 from .models import Priority, Task, TaskStatus
 from .validator import normalize_tags, validate_task
 
@@ -23,6 +24,7 @@ class TaskManager:
         self.auto_save = auto_save
         self._tasks: dict[int, Task] = {}
         self._tag_index: dict[str, set[int]] = {}
+        self._history = TaskHistory()
         loaded_tasks = storage.load_all() if storage is not None else []
         for task in loaded_tasks:
             if task.id <= 0 or task.id in self._tasks:
@@ -75,6 +77,7 @@ class TaskManager:
         )
         if self._storage is not None and self.auto_save:
             self._save_snapshot([*self.get_all(), task])
+        self._history.record(HistoryAction.ADDED, task)
         self._tasks[task.id] = task
         self._index_task(task)
         self._next_id += 1
@@ -93,6 +96,7 @@ class TaskManager:
         if self._storage is not None and self.auto_save:
             snapshot = [updated if item.id == task_id else item for item in self.get_all()]
             self._save_snapshot(snapshot)
+        self._history.record(HistoryAction.COMPLETED, task)
         self._tasks[task_id] = updated
         self._emit("task_completed", updated)
         return deepcopy(updated)
@@ -107,9 +111,44 @@ class TaskManager:
         if self._storage is not None and self.auto_save:
             snapshot = [item for item in self.get_all() if item.id != task_id]
             self._save_snapshot(snapshot)
+        self._history.record(HistoryAction.DELETED, task)
         del self._tasks[task_id]
         self._unindex_task(task)
         self._emit("task_deleted", task)
+
+    def undo(self) -> bool:
+        """Reverse the most recent add, completion, or deletion."""
+        entry = self._history.peek()
+        if entry is None:
+            return False
+
+        task = entry.task
+        snapshot = self.get_all()
+        if entry.action is HistoryAction.ADDED:
+            snapshot = [item for item in snapshot if item.id != task.id]
+        elif entry.action is HistoryAction.DELETED:
+            snapshot.append(task)
+            snapshot.sort(key=lambda item: item.id)
+        else:
+            snapshot = [
+                task if item.id == task.id else item
+                for item in snapshot
+            ]
+        if self._storage is not None and self.auto_save:
+            self._save_snapshot(snapshot)
+
+        if entry.action is HistoryAction.ADDED:
+            added = self._tasks.pop(task.id)
+            self._unindex_task(added)
+        elif entry.action is HistoryAction.DELETED:
+            restored = deepcopy(task)
+            self._tasks[restored.id] = restored
+            self._index_task(restored)
+        else:
+            self._tasks[task.id] = deepcopy(task)
+        self._history.discard()
+        self._emit("task_undone", task)
+        return True
 
     def find_by_id(self, task_id: int) -> Task | None:
         """Return a task by ID in constant expected time."""

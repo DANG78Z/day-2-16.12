@@ -25,6 +25,7 @@ private:
     void remove(const std::string& arguments);
     void stats(const std::string& arguments);
     void filter(const std::string& arguments);
+    void undo(const std::string& arguments);
     void print_tasks(const std::vector<Task>& tasks);
 
     TaskManager& manager_;

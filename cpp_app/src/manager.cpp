@@ -82,6 +82,7 @@ Task TaskManager::add_task(const std::string& title, int priority,
         snapshot.push_back(task);
         save_snapshot(snapshot);
     }
+    history_.record(HistoryAction::Added, task);
     tasks_.emplace(task.id, task);
     for (const auto& tag : task.tags) {
         tag_index_[tag].insert(task.id);
@@ -129,6 +130,7 @@ Task TaskManager::complete_task(int task_id) {
         }
         save_snapshot(snapshot);
     }
+    history_.record(HistoryAction::Completed, found->second);
     found->second = updated;
     emit("task_completed", found->second);
     return found->second;
@@ -149,6 +151,7 @@ void TaskManager::delete_task(int task_id) {
                        snapshot.end());
         save_snapshot(snapshot);
     }
+    history_.record(HistoryAction::Deleted, removed);
     tasks_.erase(found);
     for (const auto& tag : removed.tags) {
         const auto indexed = tag_index_.find(tag);
@@ -160,6 +163,66 @@ void TaskManager::delete_task(int task_id) {
         }
     }
     emit("task_deleted", removed);
+}
+
+bool TaskManager::undo() {
+    const auto* entry = history_.peek();
+    if (entry == nullptr) {
+        return false;
+    }
+
+    const auto change = *entry;
+    auto snapshot = get_all();
+    if (change.action == HistoryAction::Added) {
+        snapshot.erase(std::remove_if(snapshot.begin(), snapshot.end(),
+                                     [&change](const Task& task) {
+                                         return task.id == change.task.id;
+                                     }),
+                       snapshot.end());
+    } else if (change.action == HistoryAction::Deleted) {
+        snapshot.push_back(change.task);
+        std::sort(snapshot.begin(), snapshot.end(),
+                  [](const Task& left, const Task& right) { return left.id < right.id; });
+    } else {
+        for (auto& task : snapshot) {
+            if (task.id == change.task.id) {
+                task = change.task;
+                break;
+            }
+        }
+    }
+    if (storage_ && auto_save_ && !storage_->save_all(snapshot)) {
+        throw StorageError("Task storage rejected the undo operation.");
+    }
+
+    if (change.action == HistoryAction::Added) {
+        const auto found = tasks_.find(change.task.id);
+        if (found != tasks_.end()) {
+            for (const auto& tag : found->second.tags) {
+                auto indexed = tag_index_.find(tag);
+                if (indexed != tag_index_.end()) {
+                    indexed->second.erase(change.task.id);
+                    if (indexed->second.empty()) {
+                        tag_index_.erase(indexed);
+                    }
+                }
+            }
+            tasks_.erase(found);
+        }
+    } else if (change.action == HistoryAction::Deleted) {
+        tasks_[change.task.id] = change.task;
+        for (const auto& tag : change.task.tags) {
+            tag_index_[tag].insert(change.task.id);
+        }
+        if (change.task.id >= next_id_) {
+            next_id_ = change.task.id + 1;
+        }
+    } else {
+        tasks_[change.task.id] = change.task;
+    }
+    history_.discard();
+    emit("task_undone", change.task);
+    return true;
 }
 
 std::vector<Task> TaskManager::filter_by_priority(Priority priority) const {

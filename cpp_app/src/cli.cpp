@@ -54,12 +54,13 @@ CLIController::CLIController(TaskManager& manager, std::istream& input, std::ost
         {"del", [this](const std::string& value) { remove(value); }},
         {"stats", [this](const std::string& value) { stats(value); }},
         {"filter", [this](const std::string& value) { filter(value); }},
+        {"undo", [this](const std::string& value) { undo(value); }},
         {"exit", [this](const std::string&) { input_.setstate(std::ios::eofbit); }},
     };
 }
 
 void CLIController::run() {
-    output_ << "Commands: add, list, done, del, stats, filter, exit\n";
+    output_ << "Commands: add, list, done, del, undo, stats, filter, exit\n";
     std::string line;
     while (output_ << "> " && std::getline(input_, line)) {
         line = trim(line);
@@ -113,6 +114,14 @@ void CLIController::stats(const std::string&) {
     const auto values = manager_.statistics();
     output_ << "Total: " << values[0] << ", done: " << values[1]
             << ", remaining: " << values[2] << '\n';
+}
+
+void CLIController::undo(const std::string&) {
+    if (manager_.undo()) {
+        output_ << "[OK] Last task change undone.\n";
+    } else {
+        output_ << "Nothing to undo.\n";
+    }
 }
 
 void CLIController::filter(const std::string& arguments) {

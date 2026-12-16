@@ -8,6 +8,7 @@ def test_cli_runs_commands_and_handles_invalid_input(tmp_path) -> None:
             "done 1",
             "filter --status done",
             "stats",
+            "undo",
             "add ab | 9",
             "exit",
         ]
@@ -24,5 +25,6 @@ def test_cli_runs_commands_and_handles_invalid_input(tmp_path) -> None:
 
     assert any("Added #1" in line for line in output)
     assert any("Completed #1" in line for line in output)
+    assert any("Last task change undone" in line for line in output)
     assert any("[Error]" in line for line in output)
     assert (tmp_path / "tasks.json").exists()

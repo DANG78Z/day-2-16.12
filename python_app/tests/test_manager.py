@@ -100,3 +100,19 @@ def test_failed_save_rolls_back_add_and_keeps_id_available() -> None:
         manager.add_task("Retry this", 2)
     storage.simulate_io_error = False
     assert manager.add_task("Retry this", 2).id == 1
+
+
+def test_undo_reverses_completion_deletion_and_addition() -> None:
+    manager = TaskManager()
+    task = manager.add_task("Undo sequence", 2, ["history"])
+    manager.complete_task(task.id)
+    assert manager.undo()
+    assert manager.find_by_id(task.id).status is TaskStatus.PENDING
+
+    manager.delete_task(task.id)
+    assert manager.undo()
+    assert manager.filter_by_tag("history")[0].id == task.id
+
+    assert manager.undo()
+    assert manager.get_all() == []
+    assert not manager.undo()

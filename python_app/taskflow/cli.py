@@ -30,6 +30,7 @@ class CLIController:
             "del": self._delete,
             "stats": self._stats,
             "filter": self._filter,
+            "undo": self._undo,
             "report": self._report,
             "exit": self._exit,
         }
@@ -37,7 +38,7 @@ class CLIController:
     def run(self) -> None:
         """Read commands until exit or end-of-input."""
         self._output(
-            f"{get_banner()}. Commands: add, list, done, del, "
+            f"{get_banner()}. Commands: add, list, done, del, undo, "
             "stats, filter, report, exit"
         )
         while True:
@@ -107,6 +108,13 @@ class CLIController:
 
     def _report(self, arguments: str) -> bool:
         self._output(str(self._analytics.summary(self._manager.get_all())))
+        return True
+
+    def _undo(self, arguments: str) -> bool:
+        if not self._manager.undo():
+            self._output("Nothing to undo.")
+        else:
+            self._output("[OK] Last task change undone.")
         return True
 
     def _exit(self, arguments: str) -> bool:

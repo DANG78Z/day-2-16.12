@@ -9,6 +9,7 @@
 
 #include "contracts.hpp"
 #include "events.hpp"
+#include "history.hpp"
 
 namespace taskflow {
 
@@ -17,6 +18,7 @@ public:
     explicit TaskManager(std::unique_ptr<IStorage> storage = nullptr,
                          EventBus* bus = nullptr, bool auto_save = true);
     void flush();
+    bool undo();
     Task add_task(const std::string& title, int priority,
                   const std::vector<std::string>& tags = {}) override;
     std::optional<Task> find_by_id(int task_id) const override;
@@ -37,6 +39,7 @@ private:
     EventBus* bus_ = nullptr;
     std::unordered_map<int, Task> tasks_;
     std::unordered_map<std::string, std::unordered_set<int>> tag_index_;
+    TaskHistory history_;
     int next_id_ = 1;
     bool auto_save_ = true;
 };
