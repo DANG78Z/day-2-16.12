@@ -114,7 +114,7 @@ std::vector<Task> TaskManager::get_all() const {
 Task TaskManager::complete_task(int task_id) {
     const auto found = tasks_.find(task_id);
     if (found == tasks_.end()) {
-        const Task missing{task_id};
+        const Task missing{task_id, {}, Priority::Medium, false, {}};
         emit("task_not_found", missing);
         throw TaskNotFoundError("Task ID was not found.");
     }
@@ -139,7 +139,7 @@ Task TaskManager::complete_task(int task_id) {
 void TaskManager::delete_task(int task_id) {
     const auto found = tasks_.find(task_id);
     if (found == tasks_.end()) {
-        const Task missing{task_id};
+        const Task missing{task_id, {}, Priority::Medium, false, {}};
         emit("task_not_found", missing);
         throw TaskNotFoundError("Task ID was not found.");
     }
