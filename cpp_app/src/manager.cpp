@@ -37,6 +37,9 @@ TaskManager::TaskManager(std::unique_ptr<IStorage> storage, EventBus* bus, bool 
         if (task.id >= next_id_) {
             next_id_ = task.id + 1;
         }
+        for (const auto& tag : task.tags) {
+            tag_index_[tag].insert(task.id);
+        }
     }
 }
 
@@ -74,10 +77,15 @@ Task TaskManager::add_task(const std::string& title, int priority,
     }
     Task task{next_id_, clean_title,
               static_cast<Priority>(priority), false, std::move(normalized_tags)};
-    auto snapshot = get_all();
-    snapshot.push_back(task);
-    save_snapshot(snapshot);
+    if (storage_ && auto_save_) {
+        auto snapshot = get_all();
+        snapshot.push_back(task);
+        save_snapshot(snapshot);
+    }
     tasks_.emplace(task.id, task);
+    for (const auto& tag : task.tags) {
+        tag_index_[tag].insert(task.id);
+    }
     ++next_id_;
     emit("task_added", task);
     return task;
@@ -111,14 +119,16 @@ Task TaskManager::complete_task(int task_id) {
     }
     Task updated = found->second;
     updated.is_done = true;
-    auto snapshot = get_all();
-    for (auto& task : snapshot) {
-        if (task.id == task_id) {
-            task = updated;
-            break;
+    if (storage_ && auto_save_) {
+        auto snapshot = get_all();
+        for (auto& task : snapshot) {
+            if (task.id == task_id) {
+                task = updated;
+                break;
+            }
         }
+        save_snapshot(snapshot);
     }
-    save_snapshot(snapshot);
     found->second = updated;
     emit("task_completed", found->second);
     return found->second;
@@ -132,12 +142,23 @@ void TaskManager::delete_task(int task_id) {
         throw TaskNotFoundError("Task ID was not found.");
     }
     const Task removed = found->second;
-    auto snapshot = get_all();
-    snapshot.erase(std::remove_if(snapshot.begin(), snapshot.end(),
-                                 [task_id](const Task& task) { return task.id == task_id; }),
-                   snapshot.end());
-    save_snapshot(snapshot);
+    if (storage_ && auto_save_) {
+        auto snapshot = get_all();
+        snapshot.erase(std::remove_if(snapshot.begin(), snapshot.end(),
+                                     [task_id](const Task& task) { return task.id == task_id; }),
+                       snapshot.end());
+        save_snapshot(snapshot);
+    }
     tasks_.erase(found);
+    for (const auto& tag : removed.tags) {
+        const auto indexed = tag_index_.find(tag);
+        if (indexed != tag_index_.end()) {
+            indexed->second.erase(task_id);
+            if (indexed->second.empty()) {
+                tag_index_.erase(indexed);
+            }
+        }
+    }
     emit("task_deleted", removed);
 }
 
@@ -159,14 +180,18 @@ std::vector<Task> TaskManager::filter_by_status(TaskStatus status) const {
 }
 
 std::vector<Task> TaskManager::filter_by_tag(const std::string& tag) const {
-    auto tasks = get_all();
-    tasks.erase(std::remove_if(tasks.begin(), tasks.end(),
-                               [&tag](const Task& task) {
-                                   return std::find(task.tags.begin(), task.tags.end(), tag) ==
-                                          task.tags.end();
-                               }),
-                tasks.end());
-    return tasks;
+    std::vector<Task> result;
+    const auto indexed = tag_index_.find(tag);
+    if (indexed == tag_index_.end()) {
+        return result;
+    }
+    result.reserve(indexed->second.size());
+    for (const int task_id : indexed->second) {
+        result.push_back(tasks_.at(task_id));
+    }
+    std::sort(result.begin(), result.end(),
+              [](const Task& left, const Task& right) { return left.id < right.id; });
+    return result;
 }
 
 std::vector<Task> TaskManager::search_by_title(const std::string& query) const {

@@ -22,13 +22,28 @@ class TaskManager:
         self._storage = storage
         self.auto_save = auto_save
         self._tasks: dict[int, Task] = {}
+        self._tag_index: dict[str, set[int]] = {}
         loaded_tasks = storage.load_all() if storage is not None else []
         for task in loaded_tasks:
             if task.id <= 0 or task.id in self._tasks:
                 raise StorageError(f"Invalid or duplicate task ID: {task.id}.")
             self._tasks[task.id] = deepcopy(task)
+            self._index_task(task)
         self._next_id = max(self._tasks, default=0) + 1
         self._bus = bus
+
+    def _index_task(self, task: Task) -> None:
+        for tag in task.tags:
+            self._tag_index.setdefault(tag, set()).add(task.id)
+
+    def _unindex_task(self, task: Task) -> None:
+        for tag in task.tags:
+            task_ids = self._tag_index.get(tag)
+            if task_ids is None:
+                continue
+            task_ids.discard(task.id)
+            if not task_ids:
+                del self._tag_index[tag]
 
     def _save_snapshot(self, tasks: list[Task]) -> None:
         if self._storage is not None and self.auto_save:
@@ -58,8 +73,10 @@ class TaskManager:
             priority=Priority(priority),
             tags=normalize_tags(task_tags),
         )
-        self._save_snapshot([*self.get_all(), task])
+        if self._storage is not None and self.auto_save:
+            self._save_snapshot([*self.get_all(), task])
         self._tasks[task.id] = task
+        self._index_task(task)
         self._next_id += 1
         self._emit("task_added", task)
         return deepcopy(task)
@@ -73,8 +90,9 @@ class TaskManager:
             raise TaskNotFoundError(f"Task #{task_id} was not found.")
         updated = deepcopy(task)
         updated.is_done = True
-        snapshot = [updated if item.id == task_id else item for item in self.get_all()]
-        self._save_snapshot(snapshot)
+        if self._storage is not None and self.auto_save:
+            snapshot = [updated if item.id == task_id else item for item in self.get_all()]
+            self._save_snapshot(snapshot)
         self._tasks[task_id] = updated
         self._emit("task_completed", updated)
         return deepcopy(updated)
@@ -86,9 +104,11 @@ class TaskManager:
             missing = Task(task_id, "", Priority.MEDIUM)
             self._emit("task_not_found", missing)
             raise TaskNotFoundError(f"Task #{task_id} was not found.")
-        snapshot = [item for item in self.get_all() if item.id != task_id]
-        self._save_snapshot(snapshot)
+        if self._storage is not None and self.auto_save:
+            snapshot = [item for item in self.get_all() if item.id != task_id]
+            self._save_snapshot(snapshot)
         del self._tasks[task_id]
+        self._unindex_task(task)
         self._emit("task_deleted", task)
 
     def find_by_id(self, task_id: int) -> Task | None:
@@ -116,7 +136,8 @@ class TaskManager:
     def filter_by_tag(self, tag: str) -> list[Task]:
         """Return tasks carrying the exact normalized tag."""
         clean_tag = tag.strip()
-        return [task for task in self.get_all() if clean_tag in task.tags]
+        task_ids = self._tag_index.get(clean_tag, set())
+        return [deepcopy(self._tasks[task_id]) for task_id in sorted(task_ids)]
 
     def search_by_title(self, query: str) -> list[Task]:
         """Find title matches without regard to case."""

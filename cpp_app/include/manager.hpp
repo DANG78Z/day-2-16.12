@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "contracts.hpp"
@@ -35,6 +36,7 @@ private:
     std::unique_ptr<IStorage> storage_;
     EventBus* bus_ = nullptr;
     std::unordered_map<int, Task> tasks_;
+    std::unordered_map<std::string, std::unordered_set<int>> tag_index_;
     int next_id_ = 1;
     bool auto_save_ = true;
 };
