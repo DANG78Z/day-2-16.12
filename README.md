@@ -1,8 +1,9 @@
-# TaskFlow CLI
+# TaskFlow v1.0.0
 
-TaskFlow is a modular task tracker implemented in Python 3.10+ and C++17. It
-demonstrates separated domain, validation, storage, event, presentation, and
-analytics modules across the ten-day modular programming practice.
+TaskFlow is a modular command-line task tracker implemented in Python 3.10+ and
+C++17. This v1.0.0 release includes task management, persistent storage,
+validation, event logging, analytics, Markdown report export, and automated
+tests for both implementations.
 
 See [REPORT.md](REPORT.md) for the work completed by day,
 [docs/architecture.md](docs/architecture.md) for module boundaries,
@@ -18,14 +19,22 @@ See [REPORT.md](REPORT.md) for the work completed by day,
 - Hash-map task IDs and a reverse tag index with batch-save mode.
 - Analytics and Markdown report export.
 
-## Layout
+## Module map
 
-- `python_app/taskflow/` — Python domain and application modules.
-- `python_app/tests/` — pytest unit and integration tests.
-- `cpp_app/include/`, `cpp_app/src/` — C++17 interfaces and implementation.
-- `cpp_app/tests/` — standalone C++ test runner.
-- `docs/` — architecture, contracts, test results, and benchmarks.
-- `data/`, `logs/` — runtime directories; generated contents are ignored.
+| Responsibility | Python | C++17 |
+| --- | --- | --- |
+| Models and contracts | `python_app/taskflow/models.py`, `contracts.py` | `cpp_app/include/models.hpp`, `contracts.hpp` |
+| Validation and errors | `validator.py`, `exceptions.py` | `validator.hpp/.cpp`, `exceptions.hpp` |
+| Task management and undo | `manager.py`, `history.py` | `manager.hpp/.cpp`, `history.hpp` |
+| Persistence | `storage.py` (JSON) | `storage.hpp/.cpp` (CSV) |
+| Events and logging | `events.py`, `logger.py` | `events.hpp`, `logger.hpp/.cpp` |
+| CLI and composition root | `cli.py`, `python_app/main.py` | `cli.hpp/.cpp`, `cpp_app/main.cpp` |
+| Analytics and reports | `analytics.py` | `analytics.hpp/.cpp` |
+| Tests | `python_app/tests/` (pytest) | `cpp_app/tests/` (CTest) |
+
+`docs/` contains architecture, contracts, test results, and benchmark details.
+Runtime data and logs are stored under `data/` and `logs/`; generated contents
+are ignored by Git.
 
 ## Python
 
@@ -48,7 +57,8 @@ Run quality checks and tests:
 Commands include `add title | priority | tag1,tag2`, `list`, `done ID`,
 `del ID`, `undo`, `stats`, `filter --priority N`, `filter --status done`,
 `filter --tag TAG`, `filter --search TEXT`, `report [filename.md]`, and `exit`.
-The report command prints a summary and optionally exports it as Markdown.
+The `report` command prints a summary and optionally exports it as Markdown.
+See [REPORT.md](REPORT.md) for the day-by-day practice report.
 
 ## C++17
 
