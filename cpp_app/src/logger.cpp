@@ -32,11 +32,21 @@ void EventLogger::log_event(const std::string& event_name, const Task& task, boo
 
         const auto now = std::chrono::system_clock::to_time_t(
             std::chrono::system_clock::now());
+        std::tm local_time{};
+#ifdef _WIN32
+        if (localtime_s(&local_time, &now) != 0) {
+            throw StorageError("Unable to format the TaskFlow log timestamp.");
+        }
+#else
+        if (localtime_r(&now, &local_time) == nullptr) {
+            throw StorageError("Unable to format the TaskFlow log timestamp.");
+        }
+#endif
         std::ofstream output(path_, std::ios::app);
         if (!output) {
             throw StorageError("Unable to open the TaskFlow log.");
         }
-        output << std::put_time(std::localtime(&now), "%Y-%m-%dT%H:%M:%S") << ' '
+        output << std::put_time(&local_time, "%Y-%m-%dT%H:%M:%S") << ' '
                << (warning ? "WARNING" : "INFO") << ' ' << event_name << " task #"
                << task.id << ": " << task.title << '\n';
         if (!output) {
