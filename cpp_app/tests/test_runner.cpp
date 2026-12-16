@@ -94,7 +94,8 @@ void test_filters_and_search() {
 void test_loaded_ids_are_restored() {
     auto storage = std::make_unique<FakeStorage>();
     auto* storage_view = storage.get();
-    storage_view->tasks.push_back({5, "Existing task", taskflow::Priority::High});
+    storage_view->tasks.push_back(
+        {5, "Existing task", taskflow::Priority::High, false, {}});
     taskflow::TaskManager manager(std::move(storage));
     check(manager.add_task("New task", 1).id == 6, "next ID did not follow stored tasks");
 }
