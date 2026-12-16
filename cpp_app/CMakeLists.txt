@@ -17,6 +17,7 @@ add_library(taskflow_core
     src/logger.cpp
     src/manager.cpp
     src/storage.cpp
+    src/analytics.cpp
     src/cli.cpp
 )
 target_include_directories(taskflow_core PUBLIC include)

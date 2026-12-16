@@ -23,7 +23,8 @@ int main() {
         auto storage = std::make_unique<CsvStorage>("data/tasks.csv");
         TaskManager manager(std::move(storage), &bus);
         std::cout << get_banner() << '\n';
-        CLIController cli(manager, std::cin, std::cout);
+        AnalyticsService analytics;
+        CLIController cli(manager, analytics, std::cin, std::cout);
         cli.run();
         return 0;
     } catch (const TaskFlowError& error) {

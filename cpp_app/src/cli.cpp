@@ -45,8 +45,9 @@ std::vector<std::string> split(const std::string& value, char delimiter) {
 
 }  // namespace
 
-CLIController::CLIController(TaskManager& manager, std::istream& input, std::ostream& output)
-    : manager_(manager), input_(input), output_(output) {
+CLIController::CLIController(TaskManager& manager, AnalyticsService& analytics,
+                             std::istream& input, std::ostream& output)
+    : manager_(manager), analytics_(analytics), input_(input), output_(output) {
     commands_ = {
         {"add", [this](const std::string& value) { add(value); }},
         {"list", [this](const std::string& value) { list(value); }},
@@ -55,12 +56,13 @@ CLIController::CLIController(TaskManager& manager, std::istream& input, std::ost
         {"stats", [this](const std::string& value) { stats(value); }},
         {"filter", [this](const std::string& value) { filter(value); }},
         {"undo", [this](const std::string& value) { undo(value); }},
+        {"report", [this](const std::string& value) { report(value); }},
         {"exit", [this](const std::string&) { input_.setstate(std::ios::eofbit); }},
     };
 }
 
 void CLIController::run() {
-    output_ << "Commands: add, list, done, del, undo, stats, filter, exit\n";
+    output_ << "Commands: add, list, done, del, undo, stats, filter, report, exit\n";
     std::string line;
     while (output_ << "> " && std::getline(input_, line)) {
         line = trim(line);
@@ -121,6 +123,15 @@ void CLIController::undo(const std::string&) {
         output_ << "[OK] Last task change undone.\n";
     } else {
         output_ << "Nothing to undo.\n";
+    }
+}
+
+void CLIController::report(const std::string& filename) {
+    const auto tasks = manager_.get_all();
+    output_ << analytics_.markdown_report(tasks);
+    if (!filename.empty()) {
+        const auto path = analytics_.export_markdown(tasks, filename);
+        output_ << "[OK] Report exported to " << path.string() << '\n';
     }
 }
 

@@ -105,7 +105,11 @@ class CLIController:
         return True
 
     def _report(self, arguments: str) -> bool:
-        self._output(str(self._analytics.summary(self._manager.get_all())))
+        tasks = self._manager.get_all()
+        self._output(self._analytics.markdown_report(tasks))
+        if arguments:
+            path = self._analytics.export_markdown(tasks, arguments)
+            self._output(f"[OK] Report exported to {path}")
         return True
 
     def _undo(self, arguments: str) -> bool:

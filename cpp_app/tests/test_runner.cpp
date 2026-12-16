@@ -1,5 +1,7 @@
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -7,6 +9,7 @@
 #include <vector>
 
 #include "exceptions.hpp"
+#include "analytics.hpp"
 #include "manager.hpp"
 #include "storage.hpp"
 
@@ -150,6 +153,37 @@ void test_csv_round_trip_and_backup() {
     std::filesystem::remove(backup);
 }
 
+void test_analytics_summary_and_markdown_export() {
+    taskflow::AnalyticsService analytics;
+    const auto empty = analytics.summary({});
+    check(empty.total == 0 && empty.completion_rate == 0.0 && empty.top_tags.empty(),
+          "empty analytics summary was not safe");
+    const std::vector<taskflow::Task> tasks{
+        {1, "First task", taskflow::Priority::High, true, {"work", "shared"}},
+        {2, "Second task", taskflow::Priority::Low, false, {"shared"}},
+        {3, "Third task", taskflow::Priority::Low, false, {"shared"}}};
+    const auto summary = analytics.summary(tasks);
+    check(summary.total == 3 && summary.done == 1 && summary.remaining == 2,
+          "analytics totals were incorrect");
+    check(summary.completion_rate > 33.3 && summary.completion_rate < 33.4,
+          "analytics completion rate was incorrect");
+    check(summary.top_tags.front().first == "shared" &&
+              summary.top_tags.front().second == 3,
+          "analytics top tags were incorrect");
+
+    const auto path =
+        std::filesystem::temp_directory_path() / "taskflow_analytics_test.md";
+    analytics.export_markdown(tasks, path);
+    std::ifstream input(path);
+    const std::string contents((std::istreambuf_iterator<char>(input)),
+                               std::istreambuf_iterator<char>());
+    check(contents.find("# TaskFlow analytics") != std::string::npos &&
+              contents.find("shared: 3") != std::string::npos,
+          "analytics Markdown was not exported");
+    input.close();
+    std::filesystem::remove(path);
+}
+
 }  // namespace
 
 int main() {
@@ -164,6 +198,7 @@ int main() {
         {"save rollback", test_failed_save_rolls_back_add},
         {"undo", test_undo_reverses_completion_deletion_and_addition},
         {"CSV round trip", test_csv_round_trip_and_backup},
+        {"analytics", test_analytics_summary_and_markdown_export},
     };
     try {
         for (const auto& test : tests) {

@@ -17,12 +17,12 @@ completion updates.
 
 | Runtime | Baseline lookup | Baseline update | Indexed lookup | Indexed update | Total speedup |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Python | 6.093 s | 5.974 s | 0.122 s | 0.238 s | 33.5x |
-| C++17 | 325.059 ms | 404.722 ms | 2.739 ms | 4.186 ms | 105.4x |
+| Python | 6.010 s | 5.989 s | 0.118 s | 0.295 s | 29.1x |
+| C++17 | 165.105 ms | 149.734 ms | 0.633 ms | 2.043 ms | 117.7x |
 
-Python build time was 1.163 s with peak traced memory of 4,036.4 KiB.
+Python build time was 1.192 s with peak traced memory of 5,963.4 KiB.
 
 The tag-index follow-up uses 50,000 tasks and 1,000 lookups for a tag occurring
-in 50 tasks. Linear scan took 2.933 s in Python and 3,594.97 ms in C++17;
-the reverse index took 0.586 s and 34.923 ms, respectively (5.0x and 102.9x).
+in 50 tasks. Linear scan took 3.426 s in Python and 604.554 ms in C++17;
+the reverse index took 0.579 s and 5.632 ms, respectively (5.9x and 107.3x).
 Benchmarks are comparative diagnostics, not absolute latency guarantees.
