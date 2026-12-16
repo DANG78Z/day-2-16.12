@@ -2,11 +2,10 @@
 
 from collections.abc import Sequence
 from copy import deepcopy
-import logging
 
 from .exceptions import StorageError, TaskNotFoundError
 from .contracts import StorageProtocol
-from .logger import EventLogger
+from .events import EventBus
 from .models import Priority, Task, TaskStatus
 from .validator import normalize_tags, validate_task
 
@@ -17,7 +16,7 @@ class TaskManager:
     def __init__(
         self,
         storage: StorageProtocol | None = None,
-        logger: EventLogger | None = None,
+        bus: EventBus | None = None,
         auto_save: bool = True,
     ) -> None:
         self._storage = storage
@@ -29,7 +28,7 @@ class TaskManager:
                 raise StorageError(f"Invalid or duplicate task ID: {task.id}.")
             self._tasks[task.id] = deepcopy(task)
         self._next_id = max(self._tasks, default=0) + 1
-        self._logger = logger
+        self._bus = bus
 
     def _save_snapshot(self, tasks: list[Task]) -> None:
         if self._storage is not None and self.auto_save:
@@ -43,9 +42,9 @@ class TaskManager:
         if not self._storage.save_all(self.get_all()):
             raise StorageError("Task storage rejected the save operation.")
 
-    def _log(self, event_name: str, task: Task, level: int = logging.INFO) -> None:
-        if self._logger is not None:
-            self._logger.log_event(event_name, task, level)
+    def _emit(self, event_name: str, task: Task) -> None:
+        if self._bus is not None:
+            self._bus.emit(event_name, deepcopy(task))
 
     def add_task(
         self, title: str, priority: int, tags: Sequence[str] | None = None
@@ -62,7 +61,7 @@ class TaskManager:
         self._save_snapshot([*self.get_all(), task])
         self._tasks[task.id] = task
         self._next_id += 1
-        self._log("task_added", task)
+        self._emit("task_added", task)
         return deepcopy(task)
 
     def complete_task(self, task_id: int) -> Task:
@@ -70,14 +69,14 @@ class TaskManager:
         task = self._tasks.get(task_id)
         if task is None:
             missing = Task(task_id, "", Priority.MEDIUM)
-            self._log("task_not_found", missing, logging.WARNING)
+            self._emit("task_not_found", missing)
             raise TaskNotFoundError(f"Task #{task_id} was not found.")
         updated = deepcopy(task)
         updated.is_done = True
         snapshot = [updated if item.id == task_id else item for item in self.get_all()]
         self._save_snapshot(snapshot)
         self._tasks[task_id] = updated
-        self._log("task_completed", updated)
+        self._emit("task_completed", updated)
         return deepcopy(updated)
 
     def delete_task(self, task_id: int) -> None:
@@ -85,12 +84,12 @@ class TaskManager:
         task = self._tasks.get(task_id)
         if task is None:
             missing = Task(task_id, "", Priority.MEDIUM)
-            self._log("task_not_found", missing, logging.WARNING)
+            self._emit("task_not_found", missing)
             raise TaskNotFoundError(f"Task #{task_id} was not found.")
         snapshot = [item for item in self.get_all() if item.id != task_id]
         self._save_snapshot(snapshot)
         del self._tasks[task_id]
-        self._log("task_deleted", task)
+        self._emit("task_deleted", task)
 
     def find_by_id(self, task_id: int) -> Task | None:
         """Return a task by ID in constant expected time."""

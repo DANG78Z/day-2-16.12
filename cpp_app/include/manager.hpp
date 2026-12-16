@@ -1,22 +1,20 @@
 #pragma once
 
 #include <optional>
-#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "contracts.hpp"
+#include "events.hpp"
 
 namespace taskflow {
 
 class TaskManager : public ITaskManager {
 public:
-    using LogHook = std::function<void(const std::string&, const Task&, bool)>;
-
-    explicit TaskManager(std::unique_ptr<IStorage> storage = nullptr, bool auto_save = true);
-    void set_log_hook(LogHook hook);
+    explicit TaskManager(std::unique_ptr<IStorage> storage = nullptr,
+                         EventBus* bus = nullptr, bool auto_save = true);
     void flush();
     Task add_task(const std::string& title, int priority,
                   const std::vector<std::string>& tags = {}) override;
@@ -32,12 +30,13 @@ public:
 
 private:
     void save_snapshot(const std::vector<Task>& tasks);
+    void emit(const std::string& event_name, const Task& task) const;
 
     std::unique_ptr<IStorage> storage_;
+    EventBus* bus_ = nullptr;
     std::unordered_map<int, Task> tasks_;
     int next_id_ = 1;
     bool auto_save_ = true;
-    LogHook log_hook_;
 };
 
 }  // namespace taskflow

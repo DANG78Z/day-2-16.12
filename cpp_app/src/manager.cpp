@@ -25,8 +25,8 @@ std::string trim_tag(const std::string& tag) {
 
 }  // namespace
 
-TaskManager::TaskManager(std::unique_ptr<IStorage> storage, bool auto_save)
-    : storage_(std::move(storage)), auto_save_(auto_save) {
+TaskManager::TaskManager(std::unique_ptr<IStorage> storage, EventBus* bus, bool auto_save)
+    : storage_(std::move(storage)), bus_(bus), auto_save_(auto_save) {
     if (!storage_) {
         return;
     }
@@ -40,8 +40,10 @@ TaskManager::TaskManager(std::unique_ptr<IStorage> storage, bool auto_save)
     }
 }
 
-void TaskManager::set_log_hook(LogHook hook) {
-    log_hook_ = std::move(hook);
+void TaskManager::emit(const std::string& event_name, const Task& task) const {
+    if (bus_ != nullptr) {
+        bus_->emit(event_name, task);
+    }
 }
 
 void TaskManager::save_snapshot(const std::vector<Task>& tasks) {
@@ -77,9 +79,7 @@ Task TaskManager::add_task(const std::string& title, int priority,
     save_snapshot(snapshot);
     tasks_.emplace(task.id, task);
     ++next_id_;
-    if (log_hook_) {
-        log_hook_("task_added", task, false);
-    }
+    emit("task_added", task);
     return task;
 }
 
@@ -106,9 +106,7 @@ Task TaskManager::complete_task(int task_id) {
     const auto found = tasks_.find(task_id);
     if (found == tasks_.end()) {
         const Task missing{task_id};
-        if (log_hook_) {
-            log_hook_("task_not_found", missing, true);
-        }
+        emit("task_not_found", missing);
         throw TaskNotFoundError("Task ID was not found.");
     }
     Task updated = found->second;
@@ -122,9 +120,7 @@ Task TaskManager::complete_task(int task_id) {
     }
     save_snapshot(snapshot);
     found->second = updated;
-    if (log_hook_) {
-        log_hook_("task_completed", found->second, false);
-    }
+    emit("task_completed", found->second);
     return found->second;
 }
 
@@ -132,9 +128,7 @@ void TaskManager::delete_task(int task_id) {
     const auto found = tasks_.find(task_id);
     if (found == tasks_.end()) {
         const Task missing{task_id};
-        if (log_hook_) {
-            log_hook_("task_not_found", missing, true);
-        }
+        emit("task_not_found", missing);
         throw TaskNotFoundError("Task ID was not found.");
     }
     const Task removed = found->second;
@@ -144,9 +138,7 @@ void TaskManager::delete_task(int task_id) {
                    snapshot.end());
     save_snapshot(snapshot);
     tasks_.erase(found);
-    if (log_hook_) {
-        log_hook_("task_deleted", removed, false);
-    }
+    emit("task_deleted", removed);
 }
 
 std::vector<Task> TaskManager::filter_by_priority(Priority priority) const {
