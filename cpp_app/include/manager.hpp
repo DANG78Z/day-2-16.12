@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -11,6 +12,9 @@ namespace taskflow {
 
 class TaskManager : public ITaskManager {
 public:
+    using LogHook = std::function<void(const std::string&, const Task&, bool)>;
+
+    void set_log_hook(LogHook hook);
     Task add_task(const std::string& title, int priority,
                   const std::vector<std::string>& tags = {}) override;
     std::optional<Task> find_by_id(int task_id) const override;
@@ -26,6 +30,7 @@ public:
 private:
     std::unordered_map<int, Task> tasks_;
     int next_id_ = 1;
+    LogHook log_hook_;
 };
 
 }  // namespace taskflow

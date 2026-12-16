@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "validator.hpp"
+#include "exceptions.hpp"
 
 namespace taskflow {
 namespace {
@@ -24,14 +25,13 @@ std::string trim_tag(const std::string& tag) {
 
 }  // namespace
 
+void TaskManager::set_log_hook(LogHook hook) {
+    log_hook_ = std::move(hook);
+}
+
 Task TaskManager::add_task(const std::string& title, int priority,
                            const std::vector<std::string>& tags) {
-    const auto validation = validate_task_data(title, priority, tags);
-    if (!validation.valid) {
-        throw std::invalid_argument(validation.message);
-    }
-    const auto first = title.find_first_not_of(" \t\n\r");
-    const auto last = title.find_last_not_of(" \t\n\r");
+    const auto clean_title = validate_task(title, priority, tags);
     std::vector<std::string> normalized_tags;
     for (const auto& tag : tags) {
         const auto clean_tag = trim_tag(tag);
@@ -40,10 +40,13 @@ Task TaskManager::add_task(const std::string& title, int priority,
             normalized_tags.push_back(clean_tag);
         }
     }
-    Task task{next_id_, title.substr(first, last - first + 1),
+    Task task{next_id_, clean_title,
               static_cast<Priority>(priority), false, std::move(normalized_tags)};
     tasks_.emplace(task.id, task);
     ++next_id_;
+    if (log_hook_) {
+        log_hook_("task_added", task, false);
+    }
     return task;
 }
 
@@ -69,15 +72,32 @@ std::vector<Task> TaskManager::get_all() const {
 Task TaskManager::complete_task(int task_id) {
     const auto found = tasks_.find(task_id);
     if (found == tasks_.end()) {
-        throw std::out_of_range("Task ID was not found.");
+        const Task missing{task_id};
+        if (log_hook_) {
+            log_hook_("task_not_found", missing, true);
+        }
+        throw TaskNotFoundError("Task ID was not found.");
     }
     found->second.is_done = true;
+    if (log_hook_) {
+        log_hook_("task_completed", found->second, false);
+    }
     return found->second;
 }
 
 void TaskManager::delete_task(int task_id) {
-    if (tasks_.erase(task_id) == 0) {
-        throw std::out_of_range("Task ID was not found.");
+    const auto found = tasks_.find(task_id);
+    if (found == tasks_.end()) {
+        const Task missing{task_id};
+        if (log_hook_) {
+            log_hook_("task_not_found", missing, true);
+        }
+        throw TaskNotFoundError("Task ID was not found.");
+    }
+    const Task removed = found->second;
+    tasks_.erase(found);
+    if (log_hook_) {
+        log_hook_("task_deleted", removed, false);
     }
 }
 

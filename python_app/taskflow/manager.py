@@ -2,48 +2,62 @@
 
 from collections.abc import Sequence
 from copy import deepcopy
+import logging
 
+from .exceptions import TaskNotFoundError
+from .logger import EventLogger
 from .models import Priority, Task, TaskStatus
-from .validator import normalize_tags, validate_task_data
+from .validator import normalize_tags, validate_task
 
 
 class TaskManager:
     """Own and manipulate tasks using an ID-indexed in-memory collection."""
 
-    def __init__(self) -> None:
+    def __init__(self, logger: EventLogger | None = None) -> None:
         self._tasks: dict[int, Task] = {}
         self._next_id = 1
+        self._logger = logger
+
+    def _log(self, event_name: str, task: Task, level: int = logging.INFO) -> None:
+        if self._logger is not None:
+            self._logger.log_event(event_name, task, level)
 
     def add_task(
-        self, title: str, priority: int, tags: Sequence[str] = ()
+        self, title: str, priority: int, tags: Sequence[str] | None = None
     ) -> Task:
         """Validate and add a task, returning the created task."""
-        valid, message = validate_task_data(title, priority, tags)
-        if not valid:
-            raise ValueError(message)
+        task_tags = tags or ()
+        clean_title = validate_task(title, priority, task_tags)
         task = Task(
             id=self._next_id,
-            title=title.strip(),
+            title=clean_title,
             priority=Priority(priority),
-            tags=normalize_tags(tags),
+            tags=normalize_tags(task_tags),
         )
         self._tasks[task.id] = task
         self._next_id += 1
+        self._log("task_added", task)
         return deepcopy(task)
 
     def complete_task(self, task_id: int) -> Task:
         """Mark a task complete and return it."""
         task = self._tasks.get(task_id)
         if task is None:
-            raise KeyError(f"Task #{task_id} was not found.")
+            missing = Task(task_id, "", Priority.MEDIUM)
+            self._log("task_not_found", missing, logging.WARNING)
+            raise TaskNotFoundError(f"Task #{task_id} was not found.")
         task.is_done = True
+        self._log("task_completed", task)
         return deepcopy(task)
 
     def delete_task(self, task_id: int) -> None:
         """Delete a task by ID."""
-        if task_id not in self._tasks:
-            raise KeyError(f"Task #{task_id} was not found.")
-        del self._tasks[task_id]
+        task = self._tasks.pop(task_id, None)
+        if task is None:
+            missing = Task(task_id, "", Priority.MEDIUM)
+            self._log("task_not_found", missing, logging.WARNING)
+            raise TaskNotFoundError(f"Task #{task_id} was not found.")
+        self._log("task_deleted", task)
 
     def find_by_id(self, task_id: int) -> Task | None:
         """Return a task by ID in constant expected time."""
