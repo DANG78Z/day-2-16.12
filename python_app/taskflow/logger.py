@@ -19,9 +19,7 @@ class EventLogger:
         self._path = Path(filepath)
         self._max_bytes = max_bytes
 
-    def log_event(
-        self, event_name: str, task: Task, level: int = logging.INFO
-    ) -> None:
+    def log_event(self, event_name: str, task: Task, level: int = logging.INFO) -> None:
         """Record one lifecycle event."""
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -33,8 +31,7 @@ class EventLogger:
             level_name = logging.getLevelName(level)
             with self._path.open("a", encoding="utf-8") as log_file:
                 log_file.write(
-                    f"{timestamp} {level_name} {event_name} "
-                    f"task #{task.id}: {task.title}\n"
+                    f"{timestamp} {level_name} {event_name} task #{task.id}: {task.title}\n"
                 )
         except OSError as error:
             raise StorageError(f"Unable to write the TaskFlow log: {error}") from error

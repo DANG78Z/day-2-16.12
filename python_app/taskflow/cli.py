@@ -3,8 +3,8 @@
 from collections.abc import Callable
 
 from .analytics import AnalyticsService
-from .contracts import TaskManagerProtocol
 from .config import get_banner
+from .contracts import TaskManagerProtocol
 from .exceptions import TaskFlowError
 from .models import Priority, Task, TaskStatus
 
@@ -38,8 +38,7 @@ class CLIController:
     def run(self) -> None:
         """Read commands until exit or end-of-input."""
         self._output(
-            f"{get_banner()}. Commands: add, list, done, del, undo, "
-            "stats, filter, report, exit"
+            f"{get_banner()}. Commands: add, list, done, del, undo, stats, filter, report, exit"
         )
         while True:
             try:
@@ -90,8 +89,7 @@ class CLIController:
         option, separator, value = arguments.partition(" ")
         if not separator or not value:
             raise ValueError(
-                "Usage: filter --priority N | --status pending|done | "
-                "--tag TAG | --search TEXT"
+                "Usage: filter --priority N | --status pending|done | --tag TAG | --search TEXT"
             )
         if option == "--priority":
             tasks = self._manager.filter_by_priority(Priority(int(value)))

@@ -1,5 +1,4 @@
 import pytest
-
 from taskflow.exceptions import ValidationError
 from taskflow.validator import normalize_tags, validate_task
 

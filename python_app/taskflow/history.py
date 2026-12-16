@@ -30,9 +30,14 @@ class TaskHistory:
 
     def record(self, action: HistoryAction, task: Task) -> None:
         """Record a task change without copying the complete task collection."""
-        self._entries.append(
-            HistoryEntry(action, Task(task.id, task.title, task.priority, task.is_done, list(task.tags)))
+        task_copy = Task(
+            task.id,
+            task.title,
+            task.priority,
+            task.is_done,
+            list(task.tags),
         )
+        self._entries.append(HistoryEntry(action, task_copy))
 
     def peek(self) -> HistoryEntry | None:
         """Return the most recent change, if one exists."""

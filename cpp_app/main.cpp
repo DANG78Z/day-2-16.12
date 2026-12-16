@@ -3,6 +3,7 @@
 
 #include "cli.hpp"
 #include "config.hpp"
+#include "exceptions.hpp"
 #include "logger.hpp"
 #include "storage.hpp"
 

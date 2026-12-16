@@ -16,9 +16,7 @@ class StorageProtocol(Protocol):
 class TaskManagerProtocol(Protocol):
     """Public task operations exposed to presentation modules."""
 
-    def add_task(
-        self, title: str, priority: int, tags: list[str] | None = None
-    ) -> Task: ...
+    def add_task(self, title: str, priority: int, tags: list[str] | None = None) -> Task: ...
 
     def find_by_id(self, task_id: int) -> Task | None: ...
 

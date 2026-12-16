@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "taskflow-cli"
+version = "1.0.0"
+description = "Modular command-line task tracker for the ten-day practice"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.9", "mypy>=1.13"]
+
+[project.scripts]
+taskflow = "main:main"
+
+[tool.setuptools]
+package-dir = {"" = "python_app"}
+py-modules = ["main"]
+
+[tool.setuptools.packages.find]
+where = ["python_app"]
+
+[tool.pytest.ini_options]
+pythonpath = ["python_app"]
+testpaths = ["python_app/tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "B"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+mypy_path = "python_app"
+files = ["python_app/taskflow", "python_app/main.py", "python_app/benchmark.py"]

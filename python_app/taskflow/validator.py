@@ -5,9 +5,7 @@ from collections.abc import Sequence
 from .exceptions import ValidationError
 
 
-def validate_task(
-    title: str, priority: int, tags: Sequence[str] = ()
-) -> str:
+def validate_task(title: str, priority: int, tags: Sequence[str] = ()) -> str:
     """Return a trimmed title or raise a domain validation error."""
     clean_title = title.strip()
     if len(clean_title) < 3 or any(char in clean_title for char in "\r\n\0"):

@@ -13,7 +13,9 @@ namespace taskflow {
 
 class CLIController {
 public:
+    /// Build a CLI controller around an injected manager and streams.
     CLIController(TaskManager& manager, std::istream& input, std::ostream& output);
+    /// Read and dispatch commands until exit or end-of-input.
     void run();
 
 private:

@@ -5,7 +5,6 @@ from collections.abc import Callable
 
 from taskflow.analytics import AnalyticsService
 from taskflow.cli import CLIController
-from taskflow.config import get_banner
 from taskflow.events import EventBus
 from taskflow.logger import EventLogger
 from taskflow.manager import TaskManager

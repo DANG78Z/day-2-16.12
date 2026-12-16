@@ -3,9 +3,9 @@
 from collections.abc import Sequence
 from copy import deepcopy
 
-from .exceptions import StorageError, TaskNotFoundError
 from .contracts import StorageProtocol
 from .events import EventBus
+from .exceptions import StorageError, TaskNotFoundError
 from .history import HistoryAction, TaskHistory
 from .models import Priority, Task, TaskStatus
 from .validator import normalize_tags, validate_task
@@ -63,9 +63,7 @@ class TaskManager:
         if self._bus is not None:
             self._bus.emit(event_name, deepcopy(task))
 
-    def add_task(
-        self, title: str, priority: int, tags: Sequence[str] | None = None
-    ) -> Task:
+    def add_task(self, title: str, priority: int, tags: Sequence[str] | None = None) -> Task:
         """Validate and add a task, returning the created task."""
         task_tags = tags or ()
         clean_title = validate_task(title, priority, task_tags)
@@ -130,10 +128,7 @@ class TaskManager:
             snapshot.append(task)
             snapshot.sort(key=lambda item: item.id)
         else:
-            snapshot = [
-                task if item.id == task.id else item
-                for item in snapshot
-            ]
+            snapshot = [task if item.id == task.id else item for item in snapshot]
         if self._storage is not None and self.auto_save:
             self._save_snapshot(snapshot)
 

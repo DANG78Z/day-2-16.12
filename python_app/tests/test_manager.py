@@ -1,14 +1,11 @@
 import pytest
-
 from taskflow.exceptions import StorageError, TaskNotFoundError, ValidationError
 from taskflow.manager import TaskManager
 from taskflow.models import Priority, Task, TaskStatus
 
 
 class FakeStorage:
-    def __init__(
-        self, tasks: list[Task] | None = None, simulate_io_error: bool = False
-    ) -> None:
+    def __init__(self, tasks: list[Task] | None = None, simulate_io_error: bool = False) -> None:
         self.tasks = list(tasks or [])
         self.simulate_io_error = simulate_io_error
 

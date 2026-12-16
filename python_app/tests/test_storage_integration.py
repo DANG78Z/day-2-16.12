@@ -1,7 +1,6 @@
 import json
 
 import pytest
-
 from taskflow.exceptions import StorageError
 from taskflow.manager import TaskManager
 from taskflow.models import Priority, Task
