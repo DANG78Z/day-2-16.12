@@ -1,0 +1,31 @@
+#pragma once
+
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "contracts.hpp"
+
+namespace taskflow {
+
+class TaskManager : public ITaskManager {
+public:
+    Task add_task(const std::string& title, int priority,
+                  const std::vector<std::string>& tags = {}) override;
+    std::optional<Task> find_by_id(int task_id) const override;
+    std::vector<Task> get_all() const override;
+    Task complete_task(int task_id) override;
+    void delete_task(int task_id) override;
+    std::vector<Task> filter_by_priority(Priority priority) const override;
+    std::vector<Task> filter_by_status(TaskStatus status) const override;
+    std::vector<Task> filter_by_tag(const std::string& tag) const override;
+    std::vector<Task> search_by_title(const std::string& query) const;
+    std::vector<int> statistics() const;
+
+private:
+    std::unordered_map<int, Task> tasks_;
+    int next_id_ = 1;
+};
+
+}  // namespace taskflow
