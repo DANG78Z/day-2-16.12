@@ -25,8 +25,38 @@ std::string trim_tag(const std::string& tag) {
 
 }  // namespace
 
+TaskManager::TaskManager(std::unique_ptr<IStorage> storage, bool auto_save)
+    : storage_(std::move(storage)), auto_save_(auto_save) {
+    if (!storage_) {
+        return;
+    }
+    for (const auto& task : storage_->load_all()) {
+        if (task.id <= 0 || !tasks_.emplace(task.id, task).second) {
+            throw StorageError("Task storage contains an invalid or duplicate ID.");
+        }
+        if (task.id >= next_id_) {
+            next_id_ = task.id + 1;
+        }
+    }
+}
+
 void TaskManager::set_log_hook(LogHook hook) {
     log_hook_ = std::move(hook);
+}
+
+void TaskManager::save_snapshot(const std::vector<Task>& tasks) {
+    if (storage_ && auto_save_ && !storage_->save_all(tasks)) {
+        throw StorageError("Task storage rejected the save operation.");
+    }
+}
+
+void TaskManager::flush() {
+    if (!storage_) {
+        throw StorageError("No task storage has been configured.");
+    }
+    if (!storage_->save_all(get_all())) {
+        throw StorageError("Task storage rejected the save operation.");
+    }
 }
 
 Task TaskManager::add_task(const std::string& title, int priority,
@@ -42,6 +72,9 @@ Task TaskManager::add_task(const std::string& title, int priority,
     }
     Task task{next_id_, clean_title,
               static_cast<Priority>(priority), false, std::move(normalized_tags)};
+    auto snapshot = get_all();
+    snapshot.push_back(task);
+    save_snapshot(snapshot);
     tasks_.emplace(task.id, task);
     ++next_id_;
     if (log_hook_) {
@@ -78,7 +111,17 @@ Task TaskManager::complete_task(int task_id) {
         }
         throw TaskNotFoundError("Task ID was not found.");
     }
-    found->second.is_done = true;
+    Task updated = found->second;
+    updated.is_done = true;
+    auto snapshot = get_all();
+    for (auto& task : snapshot) {
+        if (task.id == task_id) {
+            task = updated;
+            break;
+        }
+    }
+    save_snapshot(snapshot);
+    found->second = updated;
     if (log_hook_) {
         log_hook_("task_completed", found->second, false);
     }
@@ -95,6 +138,11 @@ void TaskManager::delete_task(int task_id) {
         throw TaskNotFoundError("Task ID was not found.");
     }
     const Task removed = found->second;
+    auto snapshot = get_all();
+    snapshot.erase(std::remove_if(snapshot.begin(), snapshot.end(),
+                                 [task_id](const Task& task) { return task.id == task_id; }),
+                   snapshot.end());
+    save_snapshot(snapshot);
     tasks_.erase(found);
     if (log_hook_) {
         log_hook_("task_deleted", removed, false);

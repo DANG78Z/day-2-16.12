@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -14,7 +15,9 @@ class TaskManager : public ITaskManager {
 public:
     using LogHook = std::function<void(const std::string&, const Task&, bool)>;
 
+    explicit TaskManager(std::unique_ptr<IStorage> storage = nullptr, bool auto_save = true);
     void set_log_hook(LogHook hook);
+    void flush();
     Task add_task(const std::string& title, int priority,
                   const std::vector<std::string>& tags = {}) override;
     std::optional<Task> find_by_id(int task_id) const override;
@@ -28,8 +31,12 @@ public:
     std::vector<int> statistics() const;
 
 private:
+    void save_snapshot(const std::vector<Task>& tasks);
+
+    std::unique_ptr<IStorage> storage_;
     std::unordered_map<int, Task> tasks_;
     int next_id_ = 1;
+    bool auto_save_ = true;
     LogHook log_hook_;
 };
 
